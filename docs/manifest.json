@@ -1,12 +1,11 @@
 {
-    "name": "wedding_planner",
-    "short_name": "wedding_planner",
+    "name": "Wedding Planner",
+    "short_name": "Wedding Planner",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FAF7F0",
+    "theme_color": "#E6EBE1",
+    "description": "Plan a Lebanese wedding and compare service packages in USD.",
     "prefer_related_applications": false,
     "icons": [
         {

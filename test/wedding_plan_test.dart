@@ -1,25 +1,53 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wedding_planner/models/service_catalog.dart';
 import 'package:wedding_planner/models/wedding_plan.dart';
 
 void main() {
-  test('default sample from the proposal: 18,500 spent, 1,500 left', () {
+  test('catalog has twelve independent categories and the approved defaults',
+      () {
     final plan = WeddingPlan();
-    expect(plan.totalExpenses, 18500);
-    expect(plan.remaining, 1500);
-    expect(plan.isOverBudget, false);
+    expect(plan.selections, hasLength(12));
+    expect(plan.selections.map((item) => item.category.name).toSet(),
+        hasLength(12));
+    expect(
+      plan.selections
+          .where((item) => !item.active)
+          .map((item) => item.category.name),
+      ['Drinks', 'Entertainment', 'Zaffe', 'Wedding favors'],
+    );
+    expect(plan.venue.option.price, 3500);
+    expect(plan.venueCapacity, 300);
+    plan.venue.included = false;
+    expect(plan.venueCapacity, isNull);
   });
 
-  test('unticked expenses are not counted', () {
-    final plan = WeddingPlan();
-    plan.expenses.last.included = true; // Other expenses +1000
-    expect(plan.totalExpenses, 19500);
-    expect(plan.remaining, 500);
+  test('bridal beauty packages have fixed prices', () {
+    expect(bridalBeautyCategory.options.map((option) => option.price),
+        [200, 750, 1100]);
+    expect(bridalBeautyCategory.options.map((option) => option.unit),
+        everyElement(PriceUnit.fixed));
   });
 
-  test('over budget is detected', () {
-    final plan = WeddingPlan()..budget = 10000;
-    expect(plan.remaining, -8500);
-    expect(plan.isOverBudget, true);
+  test('reset clears input and restores catalog defaults', () {
+    final plan = WeddingPlan()
+      ..brideName = 'Sara'
+      ..groomName = 'Omar'
+      ..date = DateTime(2027, 6, 20)
+      ..guests = 120
+      ..budget = 10000;
+    plan.venue.option = venueCategory.options[1];
+    plan.venue.included = false;
+
+    plan.reset();
+
+    expect(plan.hasDetails, isFalse);
+    expect(plan.brideName, isEmpty);
+    expect(plan.groomName, isEmpty);
+    expect(plan.date, isNull);
+    expect(plan.guests, 0);
+    expect(plan.budget, 0);
+    expect(plan.venue.option.name, 'Wedding hall');
+    expect(plan.venue.active, isTrue);
   });
 
   test('money formatting', () {

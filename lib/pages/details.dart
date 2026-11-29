@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/wedding_plan.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
 import 'budget.dart';
 
-/// Page 2: names, date, guests, location (dropdown) and style (radio).
+/// Validates the wedding details before opening the budget planner.
 class DetailsPage extends StatefulWidget {
   const DetailsPage({super.key, required this.plan});
   final WeddingPlan plan;
@@ -19,10 +18,9 @@ class _DetailsPageState extends State<DetailsPage> {
   late final TextEditingController _groom;
   late final TextEditingController _guests;
   late final TextEditingController _date;
+  late final TextEditingController _budget;
 
   DateTime? _pickedDate;
-  late String _location;
-  late WeddingStyle _style;
 
   @override
   void initState() {
@@ -31,11 +29,10 @@ class _DetailsPageState extends State<DetailsPage> {
     _bride = TextEditingController(text: p.brideName);
     _groom = TextEditingController(text: p.groomName);
     _guests = TextEditingController(text: p.guests > 0 ? '${p.guests}' : '');
+    _budget = TextEditingController(text: p.hasDetails ? '${p.budget}' : '');
     _pickedDate = p.date;
-    _date = TextEditingController(
-        text: p.date == null ? '' : formatDate(p.date!));
-    _location = p.location;
-    _style = p.style;
+    _date =
+        TextEditingController(text: p.date == null ? '' : formatDate(p.date!));
   }
 
   @override
@@ -44,18 +41,21 @@ class _DetailsPageState extends State<DetailsPage> {
     _groom.dispose();
     _guests.dispose();
     _date.dispose();
+    _budget.dispose();
     super.dispose();
   }
 
   Future<void> _chooseDate() async {
-    final now = DateTime.now();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final pickedDate = _pickedDate;
     final result = await showDatePicker(
       context: context,
-      initialDate: _pickedDate ?? now.add(const Duration(days: 180)),
-      firstDate: now,
-      lastDate: DateTime(now.year + 10),
+      initialDate:
+          pickedDate == null || pickedDate.isBefore(today) ? today : pickedDate,
+      firstDate: today,
+      lastDate: DateTime(today.year + 10),
     );
-    if (result != null) {
+    if (mounted && result != null) {
       setState(() {
         _pickedDate = result;
         _date.text = formatDate(result);
@@ -69,9 +69,8 @@ class _DetailsPageState extends State<DetailsPage> {
     p.brideName = _bride.text.trim();
     p.groomName = _groom.text.trim();
     p.date = _pickedDate;
-    p.guests = int.parse(_guests.text.trim());
-    p.location = _location;
-    p.style = _style;
+    p.guests = int.parse(_guests.text.trim(), radix: 10);
+    p.budget = double.parse(_budget.text.trim());
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => BudgetPage(plan: p)),
@@ -85,74 +84,87 @@ class _DetailsPageState extends State<DetailsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Wedding Details')),
-      body: SafeArea(
+      body: PlannerBody(
         child: Form(
           key: _formKey,
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            children: [
-              const FieldLabel("Bride's name"),
-              TextFormField(
-                controller: _bride,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(hintText: "Enter bride's name"),
-                validator: (v) => _required(v, "the bride's name"),
-              ),
-              const FieldLabel("Groom's name"),
-              TextFormField(
-                controller: _groom,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(hintText: "Enter groom's name"),
-                validator: (v) => _required(v, "the groom's name"),
-              ),
-              const FieldLabel('Wedding date'),
-              TextFormField(
-                controller: _date,
-                readOnly: true,
-                onTap: _chooseDate,
-                decoration: const InputDecoration(
-                  hintText: 'DD / MM / YYYY',
-                  suffixIcon: Icon(Icons.calendar_month),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const FieldLabel("Bride's name"),
+                TextFormField(
+                  controller: _bride,
+                  textCapitalization: TextCapitalization.words,
+                  decoration:
+                      const InputDecoration(hintText: "Enter bride's name"),
+                  validator: (v) => _required(v, "the bride's name"),
                 ),
-                validator: (v) => _required(v, 'the wedding date'),
-              ),
-              const FieldLabel('Number of guests'),
-              TextFormField(
-                controller: _guests,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(hintText: 'Enter number'),
-                validator: (v) {
-                  final n = int.tryParse((v ?? '').trim());
-                  if (n == null || n <= 0) return 'Enter a valid number of guests';
-                  return null;
-                },
-              ),
-              const FieldLabel('Wedding location'),
-              DropdownButtonFormField<String>(
-                value: _location,
-                decoration: const InputDecoration(
-                  filled: true,
-                  fillColor: AppColors.cream,
+                const FieldLabel("Groom's name"),
+                TextFormField(
+                  controller: _groom,
+                  textCapitalization: TextCapitalization.words,
+                  decoration:
+                      const InputDecoration(hintText: "Enter groom's name"),
+                  validator: (v) => _required(v, "the groom's name"),
                 ),
-                items: WeddingPlan.locations
-                    .map((l) => DropdownMenuItem(value: l, child: Text(l)))
-                    .toList(),
-                onChanged: (v) => setState(() => _location = v ?? _location),
-              ),
-              const FieldLabel('Wedding style'),
-              for (final s in WeddingStyle.values)
-                RadioListTile<WeddingStyle>(
-                  value: s,
-                  groupValue: _style,
-                  title: Text(s.label),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: AppColors.ink,
-                  onChanged: (v) => setState(() => _style = v ?? _style),
+                const FieldLabel('Wedding date'),
+                TextFormField(
+                  controller: _date,
+                  readOnly: true,
+                  onTap: _chooseDate,
+                  decoration: const InputDecoration(
+                    hintText: 'Choose a date',
+                    suffixIcon: Icon(Icons.calendar_month),
+                  ),
+                  validator: (_) {
+                    final date = _pickedDate;
+                    if (date == null) return 'Choose the wedding date';
+                    if (date.isBefore(DateUtils.dateOnly(DateTime.now()))) {
+                      return 'Choose today or a future date';
+                    }
+                    return null;
+                  },
                 ),
-              const SizedBox(height: 20),
-              PrimaryButton(label: 'Next', onPressed: _next),
-            ],
+                const FieldLabel('Number of guests'),
+                TextFormField(
+                  controller: _guests,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(hintText: 'Enter number'),
+                  validator: (v) {
+                    final n = int.tryParse((v ?? '').trim(), radix: 10);
+                    if (n == null || n < 1 || n > 1000) {
+                      return 'Enter a whole number from 1 to 1,000';
+                    }
+                    return null;
+                  },
+                ),
+                const FieldLabel('Available budget (USD)'),
+                TextFormField(
+                  controller: _budget,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    prefixText: '\$ ',
+                    hintText: '0.00',
+                  ),
+                  validator: (v) {
+                    final text = (v ?? '').trim();
+                    final amount = double.tryParse(text);
+                    if (amount == null || !amount.isFinite || amount <= 0) {
+                      return 'Enter a budget greater than zero';
+                    }
+                    if (!RegExp(r'^(\d+(\.\d{1,2})?|\.\d{1,2})$')
+                        .hasMatch(text)) {
+                      return 'Enter dollars with up to two decimal places';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 20),
+                PrimaryButton(label: 'Next', onPressed: _next),
+              ],
+            ),
           ),
         ),
       ),

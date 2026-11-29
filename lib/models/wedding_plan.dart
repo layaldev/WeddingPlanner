@@ -1,67 +1,55 @@
-/// Wedding style choices (radio buttons on the details page).
-enum WeddingStyle { simple, classic, luxury }
+import 'service_catalog.dart';
 
-extension WeddingStyleLabel on WeddingStyle {
-  String get label {
-    switch (this) {
-      case WeddingStyle.simple:
-        return 'Simple';
-      case WeddingStyle.classic:
-        return 'Classic';
-      case WeddingStyle.luxury:
-        return 'Luxury';
-    }
-  }
-}
+class ExpenseSelection {
+  ExpenseSelection(this.category)
+      : option = category.options.first,
+        included = category.includedByDefault;
 
-/// One budget line, e.g. Venue $5,000. Only included items are summed.
-class Expense {
-  Expense(this.name, this.amount, {this.included = true});
-
-  final String name;
-  double amount;
+  final ServiceCategory category;
+  ServiceOption option;
   bool included;
+
+  bool get active => included && !option.isNone;
 }
 
 /// All wedding data. It lives in memory only (no database) and is passed
 /// from page to page.
 class WeddingPlan {
-  static const List<String> locations = [
-    'Indoor',
-    'Outdoor',
-    'Beach',
-    'Garden',
-    'Hotel ballroom',
-  ];
-
   String brideName = '';
   String groomName = '';
   DateTime? date;
   int guests = 0;
-  String location = locations.first;
-  WeddingStyle style = WeddingStyle.simple;
 
-  double budget = 20000;
+  double budget = 0;
 
-  final List<Expense> expenses = [
-    Expense('Venue', 5000),
-    Expense('Food & catering', 6000),
-    Expense('Photography', 2000),
-    Expense('Decorations', 2500),
-    Expense('Wedding dress', 3000),
-    Expense('Other expenses', 1000, included: false),
+  final selections = [
+    for (final category in serviceCatalog) ExpenseSelection(category),
   ];
 
-  bool get hasDetails => brideName.isNotEmpty || groomName.isNotEmpty;
+  bool get hasDetails =>
+      brideName.isNotEmpty &&
+      groomName.isNotEmpty &&
+      date != null &&
+      guests > 0 &&
+      budget.isFinite &&
+      budget > 0;
 
-  /// Sum of only the ticked ("Include this expense?") categories.
-  double get totalExpenses =>
-      expenses.where((e) => e.included).fold(0.0, (sum, e) => sum + e.amount);
+  ExpenseSelection get venue =>
+      selections.firstWhere((selection) => selection.category == venueCategory);
 
-  /// Remaining = Budget - Included expenses.
-  double get remaining => budget - totalExpenses;
+  int? get venueCapacity => venue.active ? venue.option.capacity : null;
 
-  bool get isOverBudget => remaining < 0;
+  void reset() {
+    brideName = '';
+    groomName = '';
+    date = null;
+    guests = 0;
+    budget = 0;
+    for (final selection in selections) {
+      selection.option = selection.category.options.first;
+      selection.included = selection.category.includedByDefault;
+    }
+  }
 }
 
 /// Formats 20000 -> "$20,000" (whole dollars unless cents are present).
@@ -80,8 +68,18 @@ String money(double value) {
 }
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// 2027-06-20 -> "20 Jun 2027"
