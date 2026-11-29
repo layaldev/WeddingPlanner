@@ -7,9 +7,20 @@ void main() {
   group(
     'Estimator acceptance',
     () {
+      test('an empty plan costs zero and has no budget-derived guest limit',
+          () {
+        final estimate = estimateWedding(_plan(101, 15000.50));
+        expect(estimate.lineCosts, everyElement(0));
+        expect(estimate.total, 0);
+        expect(estimate.remaining, 15000.50);
+        expect(estimate.affordableGuests, isNull);
+        expect(estimate.suggestions, isEmpty);
+      });
+
       test('calculates all 12 expense lines in catalog order', () {
         final plan = _plan(101, 13048);
         for (final selection in plan.selections) {
+          selection.option = selection.category.options.first;
           selection.included = true;
         }
 
@@ -69,7 +80,7 @@ void main() {
 
         expect(estimateWedding(plan).affordableGuests, 200);
         plan.budget = 100000;
-        expect(estimateWedding(plan).affordableGuests, 500);
+        expect(estimateWedding(plan).affordableGuests, 400);
         plan.venue.included = false;
         expect(estimateWedding(plan).affordableGuests, 1000);
       });
@@ -84,7 +95,7 @@ void main() {
       });
 
       test('suggestions report exact savings and omit undersized venues', () {
-        final plan = _plan(351, 8000);
+        final plan = _plan(450, 8000);
         _select(plan, 'Venue', 'Hotel ballroom');
         _select(plan, 'Catering', 'Premium mixed buffet');
 
@@ -92,33 +103,37 @@ void main() {
         final venueSuggestion = suggestions
             .where((suggestion) => suggestion.category == 'Venue')
             .single;
-        expect(venueSuggestion.alternative, 'Outdoor garden');
-        expect(venueSuggestion.savings, 3000);
+        expect(venueSuggestion.alternative, 'Beach resort');
+        expect(venueSuggestion.savings, 2000);
         expect(
           suggestions.any((suggestion) =>
               suggestion.alternative == 'Traditional Lebanese buffet' &&
-              suggestion.savings == 14040),
+              suggestion.savings == 18000),
           isTrue,
         );
         expect(suggestions.map((suggestion) => suggestion.savings),
-            [14040, 8775, 3000]);
-        expect(plan.venue.option.name, 'Hotel ballroom');
+            [18000, 11250, 2000]);
+        expect(plan.venue.option?.name, 'Hotel ballroom');
+      });
+
+      test('an undersized venue contributes no cost even before revalidation',
+          () {
+        final plan = _plan(301, 10000);
+        _select(plan, 'Venue', 'Wedding hall');
+        expect(estimateWedding(plan).total, 0);
+        expect(plan.venueOverCapacity, isTrue);
       });
     },
   );
 }
 
 WeddingPlan _plan(int guests, double budget) {
-  final plan = WeddingPlan()
+  return WeddingPlan()
     ..brideName = 'Sara'
     ..groomName = 'Omar'
     ..date = DateTime.now().add(const Duration(days: 30))
     ..guests = guests
     ..budget = budget;
-  for (final selection in plan.selections) {
-    selection.included = false;
-  }
-  return plan;
 }
 
 void _select(WeddingPlan plan, String category, String packageName) {

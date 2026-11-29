@@ -55,6 +55,18 @@ class _HomePageState extends State<HomePage> {
                 MaterialPageRoute(builder: (_) => DetailsPage(plan: plan)),
               ),
             ),
+            const SizedBox(height: 24),
+            const Text(
+              'Developed by Hussein Hraibi & Layal Abdul Khalek',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'CSCI410 | Lebanese International University',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted, fontSize: 12),
+            ),
           ],
         ),
       ),

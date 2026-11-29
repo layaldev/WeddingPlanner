@@ -9,12 +9,23 @@ Authors: Hussein Hraibi and Layal Abdul Khalek
 ## Pages
 1. **Home** – welcome, wedding reception photo, and *Start Planning*
 2. **Wedding Details** – names, date, guest count, and available budget in USD
-3. **Budget Planner** – 12 service categories with icons, price-labelled packages and quantity breakdowns. Social media invitations are assumed to be free.
+3. **Budget Planner** – 12 expense categories start unchecked. Choosing a package adds its cost and unchecking it removes that cost. Venue options show estimated seated limits. Social media invitations are assumed to be free.
 4. **Wedding Summary** – budget result panel, compact service breakdown, venue capacity warning, and edit and reset actions
 
 Budget Planner and Wedding Summary share the same estimator. Package and inclusion changes update the line subtotals and budget balance. Summary also shows how many guests the selected packages and example venue can accommodate within budget, plus up to three savings alternatives when the plan is over budget.
 
 Home photograph by Jonathan Borba, bundled as a local asset. [Photo on Pexels](https://www.pexels.com/photo/elegant-indoor-wedding-reception-table-setting-28994225/) · [Pexels License](https://www.pexels.com/license/)
+
+## Seated venue estimates
+
+These are representative planning limits for generic Lebanese venues. Confirm seating for your table layout, dance floor, and service areas with the venue. The app disables venues that are too small and excludes a saved venue if a higher guest count makes it unsuitable.
+
+| Venue type | App limit | Lebanese venue references |
+|---|---:|---|
+| Wedding hall | 300 guests | La Magnanerie lists 300 seated guests indoors. [La Magnanerie](https://lamagnanerie-beirut.com/the-venue.html) |
+| Outdoor garden | 400 guests | Pleine Nature lists up to 400 guests in its wedding garden. Bzommar Palace lists 350 seated in its garden. [Pleine Nature agreement](https://pleinenature.info/wedding-offer-2024.pdf) · [Bzommar Palace](https://www.bzommar.com/en/garden.html) |
+| Beach resort | 500 guests | Kempinski Summerland lists up to 500 guests for beachfront lawn weddings. Janna Beach Resort lists up to 700 at its Island venue and offers seated dinner. [Kempinski Summerland](https://www.kempinski.com/en/kempinski-summerland-hotel-resort/weddings) · [Janna Beach Resort](https://wedding.jannaresorts.com/wedding/) |
+| Hotel ballroom | 600 guests | A large-ballroom planning estimate. Four Seasons Beirut lists 500 for banquet rounds, and the Nuit Blanche ballroom lists 600 seated. [Four Seasons Beirut](https://www.fourseasons.com/beirut/meetings-and-events/function-rooms/first-floor/the_grand_ballroom/) · [Nuit Blanche brochure](https://nuitblanchevenue.com/catalog.pdf) |
 
 ## Pricing references
 
@@ -45,7 +56,7 @@ flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080
 
 ## Check and build for the web
 
-All 17 tests passed for the final release. They cover all 12 expense lines, budget and guest limits, savings, navigation, and reset.
+All 21 tests passed. The suite covers all 12 expense lines, budget and guest limits, savings, venue eligibility, navigation, and reset.
 
 ```powershell
 flutter analyze

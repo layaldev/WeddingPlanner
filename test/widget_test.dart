@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,10 +13,16 @@ void main() {
 
     expect(find.text('Welcome to Wedding Planner'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Developed by Hussein Hraibi & Layal Abdul Khalek'),
+        findsOneWidget);
+    final courseCredit =
+        find.text('CSCI410 | Lebanese International University');
+    await tester.scrollUntilVisible(courseCredit, 80,
+        scrollable: find.byType(Scrollable).first);
+    expect(courseCredit, findsOneWidget);
     expect(find.text('Start Planning'), findsOneWidget);
 
-    await tester.tap(find.text('Start Planning'));
-    await tester.pumpAndSettle();
+    await _tap(tester, 'Start Planning');
 
     expect(find.text('Wedding Details'), findsOneWidget);
     expect(find.text("Bride's name"), findsOneWidget);
@@ -61,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Budget Planner'), findsOneWidget);
-    expect(find.text('\$12,000.50'), findsOneWidget);
+    expect(find.text('\$12,000.50'), findsNWidgets(2));
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Sara'), findsOneWidget);
@@ -70,7 +77,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final viewport in [const Size(360, 640), const Size(1280, 800)]) {
+  for (final viewport in [const Size(320, 640), const Size(1280, 800)]) {
     testWidgets('live estimates and reset work at ${viewport.width.toInt()} px',
         (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
@@ -79,74 +86,118 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(const WeddingPlannerApp());
-      await _tap(tester, 'Start Planning');
-      final details = find.bySubtype<FormField<String>>();
-      await tester.enterText(details.at(0), 'Sara');
-      await tester.enterText(details.at(1), 'Omar');
-      await tester.ensureVisible(details.at(2));
-      await tester.tap(details.at(2));
-      await tester.pumpAndSettle();
-      await _tap(tester, 'OK');
-      await tester.enterText(details.at(3), '351');
-      await tester.enterText(details.at(4), '15000');
-      await _tap(tester, 'Next');
+      await _startPlan(tester, '351');
 
       expect(find.text('Budget Planner'), findsOneWidget);
-      expect(find.text(r'$21,188'), findsOneWidget);
-      expect(find.text('Invitations'), findsNothing);
+      expect(find.text('Select package'), findsNWidgets(12));
+      expect(find.text(r'$0'), findsOneWidget);
+      expect(find.text(r'$15,000'), findsNWidgets(2));
+      await _tap(tester, 'View Summary');
+      expect(find.text('No services selected.'), findsOneWidget);
+      expect(find.text('Select services to estimate affordable guests.'),
+          findsOneWidget);
+      await _tap(tester, 'Edit selections');
+
+      await _openPackages(tester, 'Venue');
+      final unavailableHall = find
+          .text('Wedding hall · \$3,500\n'
+              'Up to 300 seated guests\nUnavailable for 351 guests')
+          .last;
+      expect(unavailableHall, findsOneWidget);
+      final hallBounds = tester.getRect(unavailableHall);
+      expect(hallBounds.left, greaterThanOrEqualTo(0));
+      expect(hallBounds.right, lessThanOrEqualTo(viewport.width));
+      await tester.tap(unavailableHall, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text(r'$0'), findsOneWidget);
+      await _choosePackage(
+          tester, 'Beach resort · \$7,500\nUp to 500 seated guests');
+      expect(find.text(r'$7,500'), findsNWidgets(3));
+
+      await _openPackages(tester, 'Catering');
+      await _choosePackage(
+          tester, r'Traditional Lebanese buffet · $35 / guest');
       expect(find.text(r'351 guests × $35 per guest'), findsOneWidget);
-      expect(find.text(r'351 servings × $3 per serving'), findsOneWidget);
-      expect(
-          find.text(r'$300 setup + 36 tables × $50 per table'), findsOneWidget);
-      await _tap(tester, 'Wedding hall');
-      await _tap(tester, r'Beach resort · $7,500');
-      expect(find.text(r'$25,188'), findsOneWidget);
-      await _tap(tester, 'Soft drinks and juices');
-      await _tap(tester, r'Open bar · $20 / guest');
-      expect(find.text(r'$32,208'), findsOneWidget);
-      await _tap(tester, 'Open bar');
-      await _tap(tester, r'None · $0');
-      await _tap(tester, 'Bridal makeup at the salon');
-      await _tap(tester, r'On-site bridal hair and makeup · $1,100');
-      expect(find.text(r'$26,088'), findsOneWidget);
-      expect(find.text(r'$11,088'), findsOneWidget);
+      expect(find.text(r'$19,785'), findsOneWidget);
+      await _openPackages(tester, 'Drinks');
+      await _choosePackage(tester, r'Open bar · $20 / guest');
+      expect(find.text(r'$26,805'), findsOneWidget);
+      await _openPackages(tester, 'Drinks');
+      await _choosePackage(tester, r'None · $0');
+      await _openPackages(tester, 'Hair and makeup');
+      await _choosePackage(tester, r'On-site bridal hair and makeup · $1,100');
+      expect(find.text(r'$20,885'), findsOneWidget);
+      expect(find.text(r'$5,885'), findsOneWidget);
       await _tap(tester, 'View Summary');
       expect(find.text('Sara & Omar'), findsOneWidget);
-      expect(find.text(r'$26,088'), findsOneWidget);
-      expect(find.text(r'$11,088'), findsOneWidget);
+      expect(find.text(r'$20,885'), findsOneWidget);
+      expect(find.text(r'$5,885'), findsOneWidget);
       expect(find.text('Potential savings'), findsOneWidget);
       expect(find.text(r'Save $900'), findsOneWidget);
-      expect(find.textContaining('Up to 93 guests'), findsOneWidget);
+      expect(find.textContaining('Up to 182 guests'), findsOneWidget);
       expect(find.text(r'Beach resort · $7,500'), findsOneWidget);
       expect(find.text('Drinks'), findsNothing);
       expect(find.text(r'On-site bridal hair and makeup · $1,100'),
           findsOneWidget);
-      expect(
-        find.text('Your guest count exceeds this example venue capacity.'),
-        findsOneWidget,
-      );
       await _tap(tester, 'Edit selections');
       expect(find.text('On-site bridal hair and makeup'), findsOneWidget);
-      expect(find.text('Beach resort'), findsOneWidget);
 
       await _tap(tester, 'Venue');
-      expect(find.text(r'$18,588'), findsOneWidget);
+      expect(find.text(r'$13,385'), findsOneWidget);
+      expect(find.text('Beach resort'), findsOneWidget);
       await _tap(tester, 'View Summary');
-      expect(find.text('Your guest count exceeds this example venue capacity.'),
-          findsNothing);
+      expect(find.text('Not selected'), findsOneWidget);
       await _tap(tester, 'Start a new plan');
       await _tap(tester, 'Cancel');
       expect(find.text('Sara & Omar'), findsOneWidget);
       await _tap(tester, 'Start a new plan');
       await _tap(tester, 'Reset plan');
 
-      await _tap(tester, 'Start Planning');
-      expect(find.text('Sara'), findsNothing);
-      expect(find.text('351'), findsNothing);
-      expect(find.text('15000'), findsNothing);
+      await _startPlan(tester, '101');
+      expect(find.text('Select package'), findsNWidgets(12));
+      expect(find.text(r'$0'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('editing the guest count excludes an undersized saved venue',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const WeddingPlannerApp());
+    await _startPlan(tester, '300');
+    await _openPackages(tester, 'Venue');
+    await _choosePackage(
+        tester, 'Wedding hall · \$3,500\nUp to 300 seated guests');
+    expect(find.text(r'$11,500'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.bySubtype<FormField<String>>().at(3), '601');
+    await _tap(tester, 'Next');
+    expect(find.text('Select package'), findsNWidgets(12));
+    expect(find.text(r'$0'), findsOneWidget);
+    expect(find.text('Wedding hall cannot seat 601 guests and is excluded.'),
+        findsOneWidget);
+    expect(
+        find.text(
+            'No listed venue fits. Reduce the guest count or arrange a venue separately.'),
+        findsOneWidget);
+    await _openPackages(tester, 'Venue');
+    expect(find.textContaining('Unavailable for 601 guests'),
+        findsAtLeastNWidgets(4));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'View Summary');
+    expect(
+        find.text(
+            'The previous venue cannot seat this guest count and is excluded.'),
+        findsOneWidget);
+    expect(find.text('No services selected.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('home content stays narrow in a desktop browser', (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -190,9 +241,36 @@ void main() {
 }
 
 Future<void> _tap(WidgetTester tester, String text) async {
-  final target = find.text(text);
+  await _tapTarget(tester, find.text(text));
+}
+
+Future<void> _openPackages(WidgetTester tester, String category) async {
+  await _tapTarget(tester, find.byKey(ValueKey(category)));
+}
+
+Future<void> _choosePackage(WidgetTester tester, String label) async {
+  // DropdownMenu also builds hidden labels to measure its width.
+  final item = find.text(label).hitTestable();
+  expect(item, findsOneWidget);
+  await tester.tap(item);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapTarget(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
+}
+
+Future<void> _startPlan(WidgetTester tester, String guests) async {
+  await _tap(tester, 'Start Planning');
+  final details = find.bySubtype<FormField<String>>();
+  await tester.enterText(details.at(0), 'Sara');
+  await tester.enterText(details.at(1), 'Omar');
+  await _tapTarget(tester, details.at(2));
+  await _tap(tester, 'OK');
+  await tester.enterText(details.at(3), guests);
+  await tester.enterText(details.at(4), '15000');
+  await _tap(tester, 'Next');
 }

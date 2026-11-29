@@ -44,7 +44,7 @@ class _BudgetPageState extends State<BudgetPage> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Planning prices in USD. Actual quotes may vary.',
+                'Prices in USD and seated venue capacities are estimates.',
                 style: TextStyle(color: AppColors.muted),
               ),
               const SizedBox(height: 16),
@@ -74,7 +74,12 @@ class _BudgetPageState extends State<BudgetPage> {
 
   Widget _serviceCard(ExpenseSelection selection, int lineCost) {
     final category = selection.category;
-    final option = selection.option;
+    final previousOption = selection.option;
+    final option = previousOption != null && plan.fitsGuestCount(previousOption)
+        ? previousOption
+        : null;
+    final capacity = option?.capacity;
+    final included = plan.includedOption(selection) != null;
     return PlannerCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -82,65 +87,92 @@ class _BudgetPageState extends State<BudgetPage> {
           CheckboxListTile(
             title: Text(category.name,
                 style: const TextStyle(fontWeight: FontWeight.w600)),
-            value: selection.active,
+            value: included,
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             secondary: Icon(expenseIcon(category), color: AppColors.greenInk),
-            onChanged: (value) {
-              setState(() {
-                selection.included = value == true;
-                if (selection.included && selection.option.isNone) {
-                  selection.option = category.options.first;
-                }
-              });
-            },
+            onChanged: option == null || option.isNone
+                ? null
+                : (value) => setState(() => selection.included = value == true),
           ),
-          DropdownMenu<ServiceOption>(
-            key: ValueKey(category),
-            label: const Text('Package'),
-            initialSelection: option,
-            expandedInsets: EdgeInsets.zero,
-            menuHeight: 300,
-            selectOnly: true,
-            dropdownMenuEntries: [
-              for (final choice in category.options)
-                DropdownMenuEntry(
-                  value: choice,
-                  label: choice.name,
-                  labelWidget:
-                      Text('${choice.name} · ${optionPriceLabel(choice)}'),
-                ),
-            ],
-            onSelected: (choice) => _select(selection, choice),
-          ),
-          const SizedBox(height: 8),
-          Text(
-              selection.active
-                  ? optionFormula(option, plan.guests)
-                  : optionPriceLabel(option),
-              style: const TextStyle(color: AppColors.muted)),
-          if (category == venueCategory) ...[
-            const SizedBox(height: 4),
-            const Text('Rental only. Catering and drinks are separate.'),
+          _packageMenu(selection, option),
+          if (option != null) ...[
+            const SizedBox(height: 8),
+            Text(
+                included
+                    ? optionFormula(option, plan.guests)
+                    : optionPriceLabel(option),
+                style: const TextStyle(color: AppColors.muted)),
           ],
-          if (option.unit == PriceUnit.table)
+          if (category == venueCategory) ...[
+            const SizedBox(height: 8),
+            const Text('Rental only. Catering and drinks are separate.'),
+            if (capacity != null)
+              Text('Up to $capacity seated guests (estimate).'),
+            if (previousOption != null && option == null)
+              Text(
+                '${previousOption.name} cannot seat ${plan.guests} guests and is excluded.',
+                style: const TextStyle(color: AppColors.redInk),
+              ),
+            if (category.options
+                .every((choice) => !plan.fitsGuestCount(choice)))
+              const Text(
+                'No listed venue fits. Reduce the guest count or arrange a venue separately.',
+                style: TextStyle(color: AppColors.redInk),
+              ),
+          ],
+          if (option?.unit == PriceUnit.table)
             const Text('Up to 10 guests per table.'),
-          if (option.unit == PriceUnit.serving)
+          if (option?.unit == PriceUnit.serving)
             const Text('One serving per guest.'),
-          if (!selection.active)
+          if (included)
+            InfoRow('Estimated cost', money(lineCost.toDouble()), bold: true)
+          else if (option != null)
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text('Excluded from estimate'),
-            )
-          else
-            InfoRow('Estimated cost', money(lineCost.toDouble()), bold: true),
+            ),
         ],
       ),
     );
   }
 
+  Widget _packageMenu(ExpenseSelection selection, ServiceOption? option) {
+    final category = selection.category;
+    return LayoutBuilder(
+      builder: (context, constraints) => DropdownMenu<ServiceOption>(
+        key: ValueKey(category.name),
+        hintText: 'Select package',
+        initialSelection: option,
+        width: constraints.maxWidth,
+        menuHeight: 300,
+        selectOnly: true,
+        dropdownMenuEntries: [
+          for (final choice in category.options)
+            DropdownMenuEntry(
+              value: choice,
+              label: choice.name,
+              enabled: plan.fitsGuestCount(choice),
+              labelWidget: Text(_packageLabel(choice)),
+            ),
+        ],
+        onSelected: (choice) => _select(selection, choice),
+      ),
+    );
+  }
+
+  String _packageLabel(ServiceOption option) {
+    final price = optionPriceLabel(option);
+    final capacity = option.capacity;
+    if (capacity == null) return '${option.name} · $price';
+    final availability = plan.fitsGuestCount(option)
+        ? ''
+        : '\nUnavailable for ${plan.guests} guests';
+    return '${option.name} · $price\nUp to $capacity seated guests$availability';
+  }
+
   void _select(ExpenseSelection selection, ServiceOption? choice) {
-    if (choice == null) return;
+    if (choice == null || !plan.fitsGuestCount(choice)) return;
     setState(() {
       selection.option = choice;
       selection.included = !choice.isNone;

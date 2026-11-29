@@ -3,22 +3,35 @@ import 'package:wedding_planner/models/service_catalog.dart';
 import 'package:wedding_planner/models/wedding_plan.dart';
 
 void main() {
-  test('catalog has twelve independent categories and the approved defaults',
-      () {
+  test('all twelve categories start unchecked without a package', () {
     final plan = WeddingPlan();
     expect(plan.selections, hasLength(12));
     expect(plan.selections.map((item) => item.category.name).toSet(),
         hasLength(12));
-    expect(
-      plan.selections
-          .where((item) => !item.active)
-          .map((item) => item.category.name),
-      ['Drinks', 'Entertainment', 'Zaffe', 'Wedding favors'],
-    );
-    expect(plan.venue.option.price, 3500);
-    expect(plan.venueCapacity, 300);
-    plan.venue.included = false;
+    expect(plan.selections.map((item) => item.option), everyElement(isNull));
+    expect(plan.selections.map((item) => item.included), everyElement(isFalse));
     expect(plan.venueCapacity, isNull);
+  });
+
+  test('each venue fits at its seated limit and is excluded above it', () {
+    final plan = WeddingPlan();
+    expect(venueCategory.options.map((option) => option.capacity),
+        [300, 400, 500, 600]);
+    for (final option in venueCategory.options) {
+      final capacity = option.capacity!;
+      plan.guests = capacity;
+      plan.venue.option = option;
+      plan.venue.included = true;
+      expect(plan.venueCapacity, capacity);
+      expect(plan.venueOverCapacity, isFalse);
+
+      plan.guests++;
+      expect(plan.venueCapacity, isNull);
+      expect(plan.venueOverCapacity, isTrue);
+      plan.revalidateVenue();
+      expect(plan.venue.included, isFalse);
+      expect(plan.venue.option, option);
+    }
   });
 
   test('bridal beauty packages have fixed prices', () {
@@ -36,7 +49,7 @@ void main() {
       ..guests = 120
       ..budget = 10000;
     plan.venue.option = venueCategory.options[1];
-    plan.venue.included = false;
+    plan.venue.included = true;
 
     plan.reset();
 
@@ -46,8 +59,8 @@ void main() {
     expect(plan.date, isNull);
     expect(plan.guests, 0);
     expect(plan.budget, 0);
-    expect(plan.venue.option.name, 'Wedding hall');
-    expect(plan.venue.active, isTrue);
+    expect(plan.selections.map((item) => item.option), everyElement(isNull));
+    expect(plan.selections.map((item) => item.included), everyElement(isFalse));
   });
 
   test('money formatting', () {

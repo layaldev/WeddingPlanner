@@ -38,7 +38,10 @@ class SummaryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estimate = estimateWedding(plan);
+    final venue = plan.includedOption(plan.venue);
     final capacity = plan.venueCapacity;
+    final hasServices = plan.selections
+        .any((selection) => plan.includedOption(selection) != null);
     return Scaffold(
       appBar: AppBar(title: const Text('Wedding Summary')),
       body: PlannerBody(
@@ -64,16 +67,12 @@ class SummaryPage extends StatelessWidget {
                     if (plan.date != null)
                       InfoRow('Wedding date', formatDate(plan.date!)),
                     InfoRow('Guests', '${plan.guests}'),
-                    InfoRow(
-                        'Venue',
-                        plan.venue.active
-                            ? plan.venue.option.name
-                            : 'Excluded'),
+                    InfoRow('Venue', venue?.name ?? 'Not selected'),
                     if (capacity != null)
                       InfoRow('Example venue capacity', '$capacity guests'),
-                    if (capacity != null && plan.guests > capacity)
+                    if (plan.venueOverCapacity)
                       const Text(
-                        'Your guest count exceeds this example venue capacity.',
+                        'The previous venue cannot seat this guest count and is excluded.',
                         style: TextStyle(
                             color: AppColors.redInk,
                             fontWeight: FontWeight.w600),
@@ -88,20 +87,23 @@ class SummaryPage extends StatelessWidget {
               const Text('Prices and venue capacities are planning estimates.'),
               const SizedBox(height: 8),
               PlannerCard(
-                child: plan.selections.any((selection) => selection.active)
+                child: hasServices
                     ? Column(
                         children: [
                           for (var i = 0; i < plan.selections.length; i++)
-                            if (plan.selections[i].active)
+                            if (plan.includedOption(plan.selections[i]) != null)
                               _selectedService(i, estimate),
                         ],
                       )
                     : const Text('No services selected.'),
               ),
-              const SizedBox(height: 12),
-              PlannerCard(
-                child: _affordableGuests(estimate, capacity),
-              ),
+              if (hasServices) ...[
+                const SizedBox(height: 12),
+                PlannerCard(child: _affordableGuests(estimate, capacity)),
+              ] else ...[
+                const SizedBox(height: 12),
+                const Text('Select services to estimate affordable guests.'),
+              ],
               if (estimate.isOverBudget) ...[
                 const SizedBox(height: 20),
                 Text('Potential savings',
@@ -136,7 +138,7 @@ class SummaryPage extends StatelessWidget {
 
   Widget _selectedService(int index, WeddingEstimate estimate) {
     final selection = plan.selections[index];
-    final option = selection.option;
+    final option = selection.option!;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(

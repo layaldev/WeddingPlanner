@@ -70,6 +70,7 @@ class _DetailsPageState extends State<DetailsPage> {
     p.groomName = _groom.text.trim();
     p.date = _pickedDate;
     p.guests = int.parse(_guests.text.trim(), radix: 10);
+    p.revalidateVenue();
     p.budget = double.parse(_budget.text.trim());
     Navigator.push(
       context,

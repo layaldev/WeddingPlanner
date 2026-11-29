@@ -40,7 +40,7 @@ WeddingEstimate estimateWedding(WeddingPlan plan) {
   final lineCosts = <int>[];
   var total = 0;
   for (final selection in plan.selections) {
-    final cost = _selectionCost(selection, plan.guests);
+    final cost = _selectionCost(plan, selection, plan.guests);
     lineCosts.add(cost);
     total += cost;
   }
@@ -55,8 +55,10 @@ WeddingEstimate estimateWedding(WeddingPlan plan) {
   );
 }
 
-int _selectionCost(ExpenseSelection selection, int guests) =>
-    selection.active ? _optionCost(selection.option, guests) : 0;
+int _selectionCost(WeddingPlan plan, ExpenseSelection selection, int guests) {
+  final option = plan.includedOption(selection);
+  return option == null ? 0 : _optionCost(option, guests);
+}
 
 int _optionCost(ServiceOption option, int guests) {
   if (option.isNone) return 0;
@@ -74,7 +76,7 @@ int _optionCost(ServiceOption option, int guests) {
 int _totalAtGuestCount(WeddingPlan plan, int guests) {
   var total = 0;
   for (final selection in plan.selections) {
-    total += _selectionCost(selection, guests);
+    total += _selectionCost(plan, selection, guests);
   }
   return total;
 }
@@ -100,11 +102,10 @@ List<SavingsSuggestion> _suggestions(WeddingPlan plan, List<int> lineCosts) {
   final suggestions = <SavingsSuggestion>[];
   for (var i = 0; i < plan.selections.length; i++) {
     final selection = plan.selections[i];
-    if (!selection.active) continue;
+    if (plan.includedOption(selection) == null) continue;
 
     for (final alternative in selection.category.options) {
-      final capacity = alternative.capacity;
-      if (capacity != null && plan.guests > capacity) continue;
+      if (!plan.fitsGuestCount(alternative)) continue;
 
       final savings = lineCosts[i] - _optionCost(alternative, plan.guests);
       if (savings > 0) {

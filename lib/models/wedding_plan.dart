@@ -1,15 +1,11 @@
 import 'service_catalog.dart';
 
 class ExpenseSelection {
-  ExpenseSelection(this.category)
-      : option = category.options.first,
-        included = category.includedByDefault;
+  ExpenseSelection(this.category);
 
   final ServiceCategory category;
-  ServiceOption option;
-  bool included;
-
-  bool get active => included && !option.isNone;
+  ServiceOption? option;
+  bool included = false;
 }
 
 /// All wedding data. It lives in memory only (no database) and is passed
@@ -37,7 +33,32 @@ class WeddingPlan {
   ExpenseSelection get venue =>
       selections.firstWhere((selection) => selection.category == venueCategory);
 
-  int? get venueCapacity => venue.active ? venue.option.capacity : null;
+  bool fitsGuestCount(ServiceOption option) {
+    final capacity = option.capacity;
+    return capacity == null || guests <= capacity;
+  }
+
+  ServiceOption? includedOption(ExpenseSelection selection) {
+    final option = selection.option;
+    if (!selection.included ||
+        option == null ||
+        option.isNone ||
+        !fitsGuestCount(option)) {
+      return null;
+    }
+    return option;
+  }
+
+  int? get venueCapacity => includedOption(venue)?.capacity;
+
+  bool get venueOverCapacity {
+    final option = venue.option;
+    return option != null && !fitsGuestCount(option);
+  }
+
+  void revalidateVenue() {
+    if (venueOverCapacity) venue.included = false;
+  }
 
   void reset() {
     brideName = '';
@@ -46,8 +67,8 @@ class WeddingPlan {
     guests = 0;
     budget = 0;
     for (final selection in selections) {
-      selection.option = selection.category.options.first;
-      selection.included = selection.category.includedByDefault;
+      selection.option = null;
+      selection.included = false;
     }
   }
 }
