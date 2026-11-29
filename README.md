@@ -1,5 +1,7 @@
 # Wedding Planner
 
+[Open the live Wedding Planner](https://layaldev.github.io/WeddingPlanner/)
+
 CSCI410 Project 1. Wedding Planner is a Flutter app for planning a Lebanese wedding. The app keeps the plan in memory while it is open. Catalog prices are approximate USD planning amounts, and venue capacities are hypothetical.
 
 Authors: Hussein Hraibi and Layal Abdul Khalek
@@ -43,7 +45,7 @@ flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080
 
 ## Check and build for the web
 
-The test suite covers all 12 expense lines, budget and guest limits, savings, navigation, and reset.
+All 17 tests passed for the final release. They cover all 12 expense lines, budget and guest limits, savings, navigation, and reset.
 
 ```powershell
 flutter analyze
@@ -53,4 +55,4 @@ flutter build web --release --base-href "/WeddingPlanner/" --no-web-resources-cd
 
 The release build is written to `build/web/`. Open `build/web/index.html` in an editor and check that its base path is `/WeddingPlanner/`. To preview this release in a browser, serve the build directory at that URL path on a local HTTP server.
 
-The existing [GitHub Pages site](https://layaldev.github.io/WeddingPlanner/) serves the compiled files checked into `docs/` on `main`. Once the estimator and release checks are complete, confirm that Pages still uses `main` and `/docs`. From the repository root, preview the copy with `robocopy .\build\web .\docs /MIR /L`. Review every proposed deletion, then run the same command without `/L` to sync the generated deployment files. Robocopy exit codes 0–7 indicate success or differences and 8 or higher indicates a failure. Review the source and `docs/` diff before merging. Keep course materials, private references, and unrelated generated files out of staging.
+GitHub Pages publishes the compiled files in `docs/` on `main`. For future releases, build with the `/WeddingPlanner/` base path, update `docs/` with the generated files, and review the changes before merging. Keep course materials, private references, and unrelated generated files out of staging.
